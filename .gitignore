@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ExoHabitAI generated model artifacts and all-solutions snapshot
+models/*.pkl
+data/preprocessed/preprocessed_all_solutions.csv
