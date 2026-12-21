@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section id="planet-detail" class="planet-detail" data-planet-name="{{ planet_name }}">
+  <div class="detail-hero glass-panel">
+    <div class="planet-visual tier-visual" id="detail-visual"><span></span></div>
+    <div class="detail-title">
+      <p class="eyebrow">EXOPLANET PROFILE</p><h1 id="detail-name">{{ planet_name }}</h1>
+      <p id="detail-host" class="muted">Loading host star…</p>
+      <div class="detail-badges"><span id="detail-tier" class="tier-pill"></span><span id="detail-source" class="source-pill"></span></div>
+    </div>
+    <div class="detail-score"><span>Rank</span><strong id="detail-rank">—</strong><span>Screening score</span><strong id="detail-score">—</strong></div>
+  </div>
+  <div class="detail-grid">
+    <section class="glass-panel detail-card"><p class="eyebrow">ORBIT & PLANET</p><h2>World parameters</h2><dl id="planet-values" class="value-list"></dl></section>
+    <section class="glass-panel detail-card"><p class="eyebrow">HOST STAR</p><h2>Stellar parameters</h2><dl id="star-values" class="value-list"></dl></section>
+    <section class="glass-panel detail-card distribution-card">
+      <p class="eyebrow">CATALOG POSITION</p><h2>Where this world sits</h2>
+      <div class="distribution-track"><div id="distribution-marker"></div></div>
+      <div class="distribution-labels"><span>0</span><span>Screening score distribution</span><span>1</span></div>
+      <p id="distribution-note" class="muted"></p>
+      <a id="compare-link" class="btn btn-glow" href="/compare">Compare this planet</a>
+    </section>
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/js/planet.js" defer></script>{% endblock %}

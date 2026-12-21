@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">THE CATALOG</p><h1>Planet <span class="gradient-text">rankings</span></h1>
+  <p>Explore screened planets. The score is a heuristic model output and is not calibrated as a probability of habitability.</p>
+</section>
+<section class="glass-panel rankings-panel">
+  <form id="ranking-filters" class="ranking-filters">
+    <label class="filter-search">Search planets<input id="ranking-query" type="search" placeholder="e.g. Kepler-186"></label>
+    <label>Tier<select id="ranking-tier"><option value="">All tiers</option><option value="top">Top candidates (tier 1–2)</option><option value="0">Tier 0</option><option value="1">Tier 1</option><option value="2">Tier 2</option></select></label>
+    <label>Score source<select id="ranking-source"><option value="">All sources</option><option value="out_of_fold">Out-of-fold</option><option value="final_model">Final model</option></select></label>
+    <label>Rows per page<select id="page-size"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option></select></label>
+    <button class="btn btn-glow" type="submit">Apply filters</button>
+  </form>
+  <div class="ranking-toolbar">
+    <span id="ranking-count" class="muted" aria-live="polite">Loading rankings…</span>
+    <div class="toolbar-actions">
+      <button id="table-view" class="btn btn-small active" type="button" aria-pressed="true">Table</button>
+      <button id="card-view" class="btn btn-small" type="button" aria-pressed="false">Cards</button>
+      <button id="download-csv" class="btn btn-small btn-outline" type="button">Download CSV</button>
+    </div>
+  </div>
+  <div id="ranking-error" class="inline-alert" role="alert" hidden></div>
+  <div id="ranking-table-view" class="table-wrap">
+    <table class="ranking-table">
+      <thead><tr>
+        <th><button data-sort="rank">Rank ↕</button></th><th><button data-sort="pl_name">Planet ↕</button></th>
+        <th><button data-sort="screening_score">Score ↕</button></th><th><button data-sort="tier">Tier ↕</button></th><th><button data-sort="score_source">Source ↕</button></th>
+      </tr></thead>
+      <tbody id="ranking-rows"><tr><td colspan="5"><div class="skeleton-row"></div></td></tr></tbody>
+    </table>
+  </div>
+  <div id="ranking-card-view" class="candidate-grid" hidden></div>
+  <div class="pager">
+    <button id="page-prev" class="btn btn-small btn-outline" type="button">← Previous</button>
+    <span id="page-label" class="muted"></span>
+    <button id="page-next" class="btn btn-small btn-outline" type="button">Next →</button>
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/js/rankings.js" defer></script>{% endblock %}

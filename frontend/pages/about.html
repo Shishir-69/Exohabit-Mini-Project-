@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">THE PROJECT</p><h1>About <span class="gradient-text">ExoHabitAI</span></h1><p>A compact exploration tool for comparing exoplanet catalog properties against a heuristic habitability screen.</p></section>
+<section class="about-grid">
+  <article class="glass-panel about-card"><p class="eyebrow">DATA</p><h2>NASA Exoplanet Archive</h2><p>Planet and host-star values come from the NASA Exoplanet Archive's default parameter set.</p></article>
+  <article class="glass-panel about-card"><p class="eyebrow">HEURISTIC LABEL</p><h2>Rule-based screening</h2><p>The positive class uses insolation 0.2–1.8 Earth flux and radius 0.5–2.0 Earth radii. Tier 2 marks the narrower conservative band; tier 1 is the wider-band-only tier.</p></article>
+  <article class="glass-panel about-card"><p class="eyebrow">MODEL</p><h2>XGBoost with grouped evaluation</h2><p>Hostname-grouped cross-validation reduces sibling-planet leakage. PR-AUC is about 0.39 versus a positive base rate around 0.006.</p></article>
+  <article class="glass-panel about-card"><p class="eyebrow">LIMITATIONS</p><h2>A screen, not a verdict</h2><p>Labels are heuristic and scores are uncalibrated. Orbital distance and stellar properties let the model approximate parts of the labeling rule; no output verifies habitability.</p></article>
+</section>
+<section class="glass-panel stack-strip"><p class="eyebrow">TECH STACK</p><div><span>Python</span><span>Flask</span><span>scikit-learn</span><span>XGBoost</span><span>NASA Exoplanet Archive</span></div></section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">SIDE-BY-SIDE</p><h1>Compare <span class="gradient-text">worlds</span></h1><p>Search the ranked catalog and compare screening scores alongside key properties.</p></section>
+<section class="glass-panel compare-panel">
+  <div class="compare-search-grid">
+    <div class="search-picker"><label for="compare-search-a">Planet A</label><input id="compare-search-a" type="search" placeholder="Search a planet name" autocomplete="off"><div id="suggestions-a" class="suggestions" role="listbox"></div></div>
+    <div class="compare-symbol" aria-hidden="true">✦</div>
+    <div class="search-picker"><label for="compare-search-b">Planet B</label><input id="compare-search-b" type="search" placeholder="Search a planet name" autocomplete="off"><div id="suggestions-b" class="suggestions" role="listbox"></div></div>
+  </div>
+  <div id="compare-error" class="inline-alert" role="alert" hidden></div>
+  <div id="compare-results" class="compare-results" hidden></div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/js/compare.js" defer></script>{% endblock %}
