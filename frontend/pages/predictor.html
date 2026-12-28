@@ -2,51 +2,50 @@
 {% block content %}
 <section class="page-intro">
   <p class="eyebrow">QUICK SCREEN</p>
-  <h1>Predictor <span class="gradient-text">laboratory</span></h1>
-  <p>Enter known orbital and stellar properties. The model pipeline handles missing optional inputs.</p>
+  <h1>Prediction Lab</h1>
+  <p>Enter available stellar and orbital features. Optional missing inputs are handled by the model pipeline.</p>
 </section>
 <section class="predict-layout">
   <form id="predict-form" class="predict-form">
-    <div class="glass-panel form-card">
-      <div class="card-heading"><span class="icon-orbit">◉</span><div><h2>Planetary parameters</h2><p>Orbital characteristics</p></div></div>
+    <div class="form-card">
+      <div class="card-heading"><div><h2>Orbital features</h2><p>Optional unless noted</p></div></div>
       <div class="form-grid">
         <label>Orbital period <small>days</small><input name="pl_orbper" type="number" step="any" min="0" placeholder="365.25"></label>
         <label>Semi-major axis <small>AU</small><input name="pl_orbsmax" type="number" step="any" min="0" placeholder="1.0"></label>
         <label>Eccentricity <small>0 to less than 1</small><input name="pl_orbeccen" type="number" min="0" max="0.999999" step="any" placeholder="0.02"></label>
-        <label>Planets in system<input name="sy_pnum" type="number" step="1" min="0" max="1000" placeholder="1"></label>
+        <label>Planets in system <small>count</small><input name="sy_pnum" type="number" step="1" min="0" max="1000" placeholder="1"></label>
       </div>
     </div>
-    <div class="glass-panel form-card">
-      <div class="card-heading"><span class="icon-star">✦</span><div><h2>Stellar parameters</h2><p>Host star characteristics</p></div></div>
+    <div class="form-card">
+      <div class="card-heading"><div><h2>Stellar features</h2><p>Temperature is required</p></div></div>
       <div class="form-grid">
         <label>Temperature <small>K · required</small><input name="st_teff" type="number" step="any" min="2000" max="50000" required placeholder="5772"></label>
         <label>Radius <small>solar radii</small><input name="st_rad" type="number" step="any" min="0" placeholder="1.0"></label>
         <label>Mass <small>solar masses</small><input name="st_mass" type="number" step="any" min="0" placeholder="1.0"></label>
         <label>Metallicity <small>dex</small><input name="st_met" type="number" step="any" placeholder="0.0"></label>
         <label>Surface gravity <small>log g</small><input name="st_logg" type="number" step="any" placeholder="4.44"></label>
-        <label>Spectral type<input name="st_spectype" type="text" placeholder="G2V"></label>
-        <label>Stars in system<input name="sy_snum" type="number" step="1" min="0" max="1000" placeholder="1"></label>
+        <label>Spectral type <small>text</small><input name="st_spectype" type="text" placeholder="G2V"></label>
+        <label>Stars in system <small>count</small><input name="sy_snum" type="number" step="1" min="0" max="1000" placeholder="1"></label>
       </div>
     </div>
     <div class="form-actions">
-      <button id="predict-submit" class="btn btn-glow" type="submit"><span id="predict-spinner" class="spinner-border spinner-border-sm me-2" hidden></span>Run screening</button>
-      <button id="predict-reset" class="btn btn-ghost" type="reset">Reset</button>
-      <button id="copy-result" class="btn btn-ghost" type="button" disabled>Copy result as JSON</button>
+      <button id="predict-submit" class="btn btn-primary" type="submit"><span id="predict-spinner" class="button-spinner" hidden></span>Run screening</button>
+      <button id="predict-reset" class="btn btn-secondary" type="reset">Reset</button>
+      <button id="copy-result" class="btn btn-secondary" type="button" disabled>Copy result as JSON</button>
     </div>
     <div id="predict-alert" class="inline-alert" role="alert" hidden></div>
   </form>
-  <section id="prediction-result" class="glass-panel result-panel" aria-live="polite" hidden>
-    <p class="eyebrow">SCREENING RESULT</p>
-    <div class="planet-result-visual" id="result-planet-visual"><span></span></div>
+  <section id="prediction-result" class="result-panel" aria-live="polite" hidden>
+    <p class="eyebrow">MODEL OUTPUT</p>
     <span id="result-badge" class="status-badge"></span>
-    <div class="score-readout"><strong id="result-score">—</strong><span>screening score</span></div>
-    <div class="score-gauge"><div id="score-bar"></div></div>
-    <p>Confidence distance: <strong id="result-confidence">—</strong></p>
+    <div class="score-readout"><span>Screening index <span class="info-mark" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">ⓘ</span></span><strong id="result-score" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">—</strong></div>
+    <div class="score-gauge" role="img" aria-label="Screening index from 0.00 to 1.00"><div id="score-bar"></div></div>
+    <div class="gauge-labels"><span>0.00</span><span>1.00</span></div>
     <p id="result-disclaimer" class="disclaimer-copy"></p>
   </section>
 </section>
 <section class="section-block examples-section">
-  <div class="section-heading"><div><p class="eyebrow">PRE-FILLED EXAMPLES</p><h2>Choose a known world</h2></div></div>
+  <div class="section-heading"><div><p class="eyebrow">REAL CATALOG INPUTS</p><h2>Choose a catalog example</h2><p class="chart-note">Groups provide context only; they are not model tiers or habitability conclusions.</p></div></div>
   <div id="examples-root" class="examples-groups"><div class="skeleton-card"></div></div>
 </section>
 {% endblock %}

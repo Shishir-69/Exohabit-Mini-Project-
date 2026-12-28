@@ -1,14 +1,1 @@
-{% extends "base.html" %}
-{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
-{% block content %}
-<section class="page-intro"><p class="eyebrow">CATALOG OVERVIEW</p><h1>Screening <span class="gradient-text">dashboard</span></h1><p>Explore the distribution and structure of model scores. Feature importance is not causation.</p></section>
-<section id="dashboard-root" class="chart-grid">
-  <article class="glass-panel chart-card"><h2>Screening-score histogram</h2><canvas id="score-histogram" aria-label="Screening score histogram"></canvas></article>
-  <article class="glass-panel chart-card"><h2>Candidate tiers</h2><canvas id="tier-counts" aria-label="Planet counts by tier"></canvas></article>
-  <article class="glass-panel chart-card"><h2>Score by source</h2><canvas id="source-scores" aria-label="Mean score by source"></canvas></article>
-  <article class="glass-panel chart-card"><h2>Model importance, not causal</h2><canvas id="feature-importance" aria-label="Model feature importance"></canvas><p class="chart-note">Importance describes the fitted model's splits; it does not establish a physical cause.</p></article>
-  <article class="glass-panel chart-card chart-wide"><h2>Orbital distance vs. host-star temperature</h2><canvas id="orbital-scatter" aria-label="Orbital distance versus star temperature colored by tier"></canvas><p class="chart-note">Up to 1,500 catalog rows are sampled for display.</p></article>
-</section>
-<section class="glass-panel export-panel"><div><h2>Take the shortlist with you</h2><p class="muted">Export the highest-ranked entries for offline review.</p></div><div class="export-controls"><label>Rows<input id="export-count" type="number" min="1" max="200" value="50"></label><a id="export-xlsx" class="btn btn-glow" href="/export/top?n=50&amp;format=xlsx">Export Excel</a><a id="export-pdf" class="btn btn-outline" href="/export/top?n=50&amp;format=pdf">Export PDF</a></div></section>
-{% endblock %}
-{% block page_scripts %}<script src="/js/dashboard.js" defer></script>{% endblock %}
+{% extends "insights.html" %}

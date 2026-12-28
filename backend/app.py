@@ -1,11 +1,22 @@
 import io
+import json
 import logging
+import math
+import re
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, jsonify, render_template, request, send_file, send_from_directory
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    send_from_directory,
+)
 from werkzeug.exceptions import HTTPException
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -34,7 +45,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 MODEL_PATH = PROJECT_ROOT / "models" / "best_model.pkl"
 RANKING_PATH = PROJECT_ROOT / "data" / "processed" / "habitability_ranked.csv"
+LABELED_DATA_PATH = PROJECT_ROOT / "data" / "processed" / "exohabit_ml.csv"
+UNLABELED_DATA_PATH = PROJECT_ROOT / "data" / "processed" / "unlabeled.csv"
 PLANET_DATA_PATH = PROJECT_ROOT / "data" / "preprocessed" / "preprocessed.csv"
+METRICS_PATH = PROJECT_ROOT / "reports" / "model_metrics.json"
+RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
 
 app = Flask(
     __name__,
@@ -54,6 +69,7 @@ RANK_COLUMNS = [
     "tier",
     "score_source",
 ]
+EXPORT_COLUMNS = ["rank", "pl_name", "screening_index", "tier", "score_source"]
 missing_rank_columns = set(RANK_COLUMNS) - set(ranking_df.columns)
 if missing_rank_columns:
     raise ValueError(
@@ -64,7 +80,11 @@ if "pl_name" not in planet_df.columns:
 if ranking_df["pl_name"].duplicated().any():
     raise ValueError("Ranking file contains duplicate planet names.")
 
-ranking_df = ranking_df.sort_values("rank", kind="stable").reset_index(drop=True)
+ranking_df = ranking_df.sort_values(
+    ["screening_score", "pl_name"],
+    ascending=[False, True],
+    kind="stable",
+).reset_index(drop=True)
 MODEL_FEATURES = list(model.feature_names_in_)
 POSITIVE_CLASS_INDEX = list(model.classes_).index(1)
 planet_by_name = {
@@ -153,6 +173,203 @@ def _dashboard_payload():
 
 DASHBOARD_DATA = _dashboard_payload()
 
+CATALOG_TABLE_COLUMNS = [
+    "pl_name",
+    "hostname",
+    "rank",
+    "screening_score",
+    "tier",
+    "label_status",
+    "discoverymethod",
+    "pl_rade",
+    "pl_bmasse",
+    "pl_orbper",
+    "equilibrium_temperature_k",
+    "score_source",
+]
+SIZE_CLASS_BOUNDS = [(0, 1), (1, 2), (2, 4), (4, math.inf)]
+
+
+def _size_class(radius):
+    if pd.isna(radius) or radius <= 0:
+        return "Unknown"
+    for lower, upper in SIZE_CLASS_BOUNDS:
+        if lower <= radius < upper:
+            if math.isinf(upper):
+                return "4+ Earth radii"
+            return f"{lower:g}–{upper:g} Earth radii"
+    return "Unknown"
+
+
+def _label_status(tier, score_source):
+    if score_source == "final_model":
+        return "Unlabeled (missing data)"
+    if tier == 0:
+        return "Not in range"
+    return f"Tier {tier}"
+
+
+def _distribution(series, bins=20, logarithmic=False):
+    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    values = values[np.isfinite(values)]
+    if logarithmic:
+        values = values[values > 0]
+    if not len(values):
+        return {"labels": [], "counts": []}
+    minimum = float(values.min())
+    maximum = float(values.max())
+    if minimum == maximum:
+        maximum = minimum * 1.01 if logarithmic else minimum + 1
+    edges = (
+        np.logspace(np.log10(minimum), np.log10(maximum), bins + 1)
+        if logarithmic
+        else np.linspace(minimum, maximum, bins + 1)
+    )
+    counts, edges = np.histogram(values, bins=edges)
+    return {
+        "labels": [
+            f"{edges[index]:.3g}–{edges[index + 1]:.3g}"
+            for index in range(len(counts))
+        ],
+        "counts": counts.astype(int).tolist(),
+    }
+
+
+catalog_df = planet_df.merge(
+    ranking_df[RANK_COLUMNS], on="pl_name", how="left", validate="one_to_one"
+)
+catalog_df["label_status"] = [
+    _label_status(int(tier), str(source))
+    for tier, source in zip(catalog_df["tier"], catalog_df["score_source"])
+]
+catalog_df["radius_earth"] = pd.to_numeric(
+    catalog_df["pl_rade_for_label"], errors="coerce"
+).fillna(pd.to_numeric(catalog_df["planet_radius_earth"], errors="coerce"))
+catalog_df["radius_is_derived"] = (
+    catalog_df["pl_rade_is_derived"].fillna(False).astype(bool)
+)
+catalog_df["_size_class"] = catalog_df["radius_earth"].map(_size_class)
+catalog_df["insolation_earth"] = pd.to_numeric(
+    catalog_df["insol_for_label"], errors="coerce"
+)
+catalog_df["insolation_is_derived"] = (
+    catalog_df["pl_insol_is_derived"].fillna(False).astype(bool)
+)
+catalog_df["temperature_is_derived"] = (
+    catalog_df["pl_eqt_is_derived"].fillna(False).astype(bool)
+)
+catalog_df["equilibrium_temperature_k"] = pd.to_numeric(
+    catalog_df["equilibrium_temperature_k"], errors="coerce"
+)
+CATALOG_SUMMARY = {
+    "planets": int(len(planet_df)),
+    "host_stars": int(planet_df["hostname"].nunique()),
+    "available_features": int(len(MODEL_FEATURES)),
+    "missing_value_percent": float(
+        planet_df[MODEL_FEATURES].isna().to_numpy().mean() * 100
+    ),
+}
+CATALOG_FILTERS = {
+    "discovery_methods": sorted(
+        planet_df["discoverymethod"].dropna().astype(str).unique().tolist()
+    ),
+    "size_classes": [
+        "0–1 Earth radii",
+        "1–2 Earth radii",
+        "2–4 Earth radii",
+        "4+ Earth radii",
+        "Unknown",
+    ],
+    "temperature_bounds": {
+        "minimum": float(catalog_df["equilibrium_temperature_k"].min()),
+        "maximum": float(catalog_df["equilibrium_temperature_k"].max()),
+    },
+}
+CATALOG_LABEL_STATUS_COUNTS = {
+    status: int(catalog_df["label_status"].eq(status).sum())
+    for status in (
+        "Tier 2",
+        "Tier 1",
+        "Not in range",
+        "Unlabeled (missing data)",
+    )
+}
+CATALOG_DISTRIBUTIONS = {
+    "pl_rade": _distribution(catalog_df["radius_earth"], logarithmic=True),
+    "pl_bmasse": _distribution(catalog_df["pl_bmasse"], logarithmic=True),
+    "pl_orbper": _distribution(catalog_df["pl_orbper"], logarithmic=True),
+    "equilibrium_temperature_k": _distribution(
+        catalog_df["equilibrium_temperature_k"]
+    ),
+}
+SCATTER_COLUMNS = [
+    "pl_name",
+    "rank",
+    "tier",
+    "screening_score",
+    "label_status",
+    "radius_earth",
+    "radius_is_derived",
+    "insolation_earth",
+    "insolation_is_derived",
+]
+catalog_scatter = catalog_df[SCATTER_COLUMNS].dropna(
+    subset=["radius_earth", "insolation_earth"]
+)
+catalog_scatter = catalog_scatter.loc[
+    catalog_scatter["radius_earth"].gt(0)
+    & catalog_scatter["insolation_earth"].gt(0)
+]
+CATALOG_SCATTER = [
+    {
+        "name": str(row["pl_name"]),
+        "rank": int(row["rank"]),
+        "tier": int(row["tier"]),
+        "screening_index": float(row["screening_score"]),
+        "label_status": str(row["label_status"]),
+        "radius_earth": float(row["radius_earth"]),
+        "radius_is_derived": bool(row["radius_is_derived"]),
+        "insolation_earth": float(row["insolation_earth"]),
+        "insolation_is_derived": bool(row["insolation_is_derived"]),
+    }
+    for row in catalog_scatter.to_dict(orient="records")
+]
+
+_labeled_labels = pd.read_csv(
+    LABELED_DATA_PATH, usecols=["habitable_binary"]
+)["habitable_binary"]
+_unlabeled_names = pd.read_csv(UNLABELED_DATA_PATH, usecols=["pl_name"])
+_raw_exports = sorted(RAW_DATA_DIR.glob("PS_*.csv"))
+_raw_export = _raw_exports[-1] if _raw_exports else None
+_export_date_match = (
+    re.search(r"PS_(\d{4})\.(\d{2})\.(\d{2})_", _raw_export.name)
+    if _raw_export
+    else None
+)
+HOME_SUMMARY = {
+    "catalog_planets": int(len(ranking_df)),
+    "labeled_planets": int(len(_labeled_labels)),
+    "positive_labels": int(
+        pd.to_numeric(_labeled_labels, errors="coerce").eq(1).sum()
+    ),
+    "tier_2_candidates": int(ranking_df["tier"].eq(2).sum()),
+    "tier_1_candidates": int(ranking_df["tier"].eq(1).sum()),
+    "unlabeled_missing_data": int(len(_unlabeled_names)),
+    "archive_export_date": (
+        "-".join(_export_date_match.groups()) if _export_date_match else None
+    ),
+    "archive_export_filename": _raw_export.name if _raw_export else None,
+}
+try:
+    with METRICS_PATH.open(encoding="utf-8") as metrics_file:
+        MODEL_METRICS = json.load(metrics_file)
+except FileNotFoundError:
+    MODEL_METRICS = None
+    app.logger.warning("Model metrics file is not available: %s", METRICS_PATH)
+except json.JSONDecodeError:
+    MODEL_METRICS = None
+    app.logger.exception("Model metrics file contains invalid JSON: %s", METRICS_PATH)
+
 
 def _error(message, status):
     return jsonify(json_error(message)), status
@@ -185,6 +402,9 @@ def _planet_data(name):
     ranking = match.iloc[0]
     source_row = planet_by_name.get(str(ranking["pl_name"]).casefold())
     record = {column: ranking[column] for column in RANK_COLUMNS}
+    record["label_status"] = _label_status(
+        int(ranking["tier"]), str(ranking["score_source"])
+    )
     if source_row is not None:
         record.update(source_row.to_dict())
     return records_without_nan(pd.DataFrame([record]))[0]
@@ -192,7 +412,7 @@ def _planet_data(name):
 
 @app.get("/")
 def index():
-    return render_template("home.html", page="home", title="ExoHabitAI — Explore")
+    return render_template("home.html", page="home", title="Home")
 
 
 @app.get("/predictor")
@@ -202,22 +422,49 @@ def predictor_page():
 
 @app.get("/rankings")
 def rankings_page():
-    return render_template("rankings.html", page="rankings", title="Rankings")
+    query = request.query_string.decode("utf-8")
+    return redirect(f"/explore?{query}" if query else "/explore")
+
+
+@app.get("/explorer")
+def legacy_explorer_page():
+    query = request.query_string.decode("utf-8")
+    return redirect(f"/explore?{query}" if query else "/explore")
+
+
+@app.get("/explore")
+def explorer_page():
+    return render_template(
+        "rankings.html", page="explore", title="Explore catalog"
+    )
 
 
 @app.get("/dashboard")
 def dashboard_page():
-    return render_template("dashboard.html", page="dashboard", title="Dashboard")
+    return redirect("/insights#catalog")
 
 
 @app.get("/compare")
 def compare_page():
-    return render_template("compare.html", page="compare", title="Compare planets")
+    query = request.query_string.decode("utf-8")
+    return redirect(f"/explore?{query}#compare-tray" if query else "/explore#compare-tray")
 
 
 @app.get("/about")
 def about_page():
     return render_template("about.html", page="about", title="About")
+
+
+@app.get("/insights")
+def insights_page():
+    return render_template(
+        "insights.html", page="insights", title="Insights"
+    )
+
+
+@app.get("/model-insights")
+def legacy_model_insights_page():
+    return redirect("/insights#model")
 
 
 @app.get("/css/<path:filename>")
@@ -251,6 +498,299 @@ def dashboard_data():
     return jsonify(DASHBOARD_DATA)
 
 
+@app.get("/api/home-summary")
+def home_summary():
+    return jsonify(HOME_SUMMARY)
+
+
+@app.get("/api/dashboard-summary")
+def dashboard_summary():
+    return jsonify(
+        {
+            "summary": CATALOG_SUMMARY,
+            "filters": CATALOG_FILTERS,
+            "distributions": CATALOG_DISTRIBUTIONS,
+            "tier_counts": DASHBOARD_DATA["tier_counts"],
+            "label_status_counts": CATALOG_LABEL_STATUS_COUNTS,
+            "score_histogram": DASHBOARD_DATA["score_histogram"],
+        }
+    )
+
+
+@app.get("/api/catalog-scatter")
+def catalog_scatter_data():
+    return jsonify(
+        {
+            "points": CATALOG_SCATTER,
+            "plotted_planets": len(CATALOG_SCATTER),
+            "total_planets": len(planet_df),
+            "label_band": {
+                "radius_min_earth": 0.5,
+                "radius_max_earth": 2.0,
+                "insolation_min_earth": 0.2,
+                "insolation_max_earth": 1.8,
+            },
+            "earth": {"radius_earth": 1.0, "insolation_earth": 1.0},
+        }
+    )
+
+
+@app.get("/api/explorer-planets")
+def explorer_planets():
+    query = request.args.get("q", "").strip()
+    label_status = request.args.get("label_status", "").strip()
+    score_source = request.args.get("score_source", "").strip()
+    discovery_method = request.args.get("discovery_method", "").strip()
+    size_class = request.args.get("size_class", "").strip()
+    tier_value = request.args.get("tier", "").strip()
+    sort_by = request.args.get("sort", "screening_score")
+    direction = request.args.get("direction", "desc")
+    limit, error = _parse_integer(request.args.get("n"), "n", 25, 1, 200)
+    if error:
+        return _error(error, 400)
+    offset, error = _parse_integer(request.args.get("offset"), "offset", 0, 0)
+    if error:
+        return _error(error, 400)
+    sort_fields = {
+        "rank",
+        "pl_name",
+        "hostname",
+        "screening_score",
+        "tier",
+        "label_status",
+        "discoverymethod",
+        "radius_earth",
+        "pl_orbper",
+        "insolation_earth",
+        "equilibrium_temperature_k",
+        "st_teff",
+    }
+    if sort_by not in sort_fields:
+        return _error("sort must be a supported catalog column.", 400)
+    if direction not in {"asc", "desc"}:
+        return _error("direction must be asc or desc.", 400)
+    if label_status and label_status not in {
+        "Tier 1",
+        "Tier 2",
+        "Not in range",
+        "Unlabeled (missing data)",
+    }:
+        return _error("Unknown label status.", 400)
+    if score_source and score_source not in {"out_of_fold", "final_model"}:
+        return _error("Unknown score source.", 400)
+    if discovery_method and discovery_method not in CATALOG_FILTERS["discovery_methods"]:
+        return _error("Unknown discovery method.", 400)
+    if size_class and size_class not in CATALOG_FILTERS["size_classes"]:
+        return _error("Unknown size class.", 400)
+    if tier_value and tier_value not in {"top", "0", "1", "2"}:
+        return _error("tier must be top, 0, 1, or 2.", 400)
+
+    filtered = catalog_df
+    if query:
+        filtered = filtered.loc[
+            filtered["pl_name"].astype(str).str.contains(
+                query, case=False, regex=False, na=False
+            )
+            | filtered["hostname"].astype(str).str.contains(
+                query, case=False, regex=False, na=False
+            )
+        ]
+    if label_status:
+        filtered = filtered.loc[filtered["label_status"].eq(label_status)]
+    if score_source:
+        filtered = filtered.loc[filtered["score_source"].eq(score_source)]
+    if discovery_method:
+        filtered = filtered.loc[filtered["discoverymethod"].eq(discovery_method)]
+    if size_class:
+        filtered = filtered.loc[filtered["_size_class"].eq(size_class)]
+    if tier_value == "top":
+        filtered = filtered.loc[filtered["tier"].isin([1, 2])]
+    elif tier_value:
+        filtered = filtered.loc[filtered["tier"].eq(int(tier_value))]
+        if tier_value == "0":
+            filtered = filtered.loc[
+                filtered["label_status"].eq("Not in range")
+            ]
+
+    temperature_min = request.args.get("temperature_min")
+    temperature_max = request.args.get("temperature_max")
+    parsed_temperatures = []
+    for name, raw_value in (
+        ("temperature_min", temperature_min),
+        ("temperature_max", temperature_max),
+    ):
+        if raw_value is None or not raw_value.strip():
+            parsed_temperatures.append(None)
+            continue
+        try:
+            parsed = float(raw_value)
+        except ValueError:
+            return _error(f"{name} must be numeric.", 400)
+        if not math.isfinite(parsed):
+            return _error(f"{name} must be finite.", 400)
+        parsed_temperatures.append(parsed)
+    minimum_temperature, maximum_temperature = parsed_temperatures
+    if (
+        minimum_temperature is not None
+        and maximum_temperature is not None
+        and minimum_temperature > maximum_temperature
+    ):
+        return _error("temperature_min must not exceed temperature_max.", 400)
+    if minimum_temperature is not None:
+        filtered = filtered.loc[
+            filtered["equilibrium_temperature_k"].ge(minimum_temperature)
+        ]
+    if maximum_temperature is not None:
+        filtered = filtered.loc[
+            filtered["equilibrium_temperature_k"].le(maximum_temperature)
+        ]
+
+    total = int(len(filtered))
+    ascending = direction == "asc"
+    if sort_by == "screening_score":
+        ordered = filtered.sort_values(
+            ["screening_score", "pl_name"],
+            ascending=[ascending, True],
+            kind="stable",
+            na_position="last",
+        )
+    else:
+        ordered = filtered.sort_values(
+            [sort_by, "pl_name"],
+            ascending=[ascending, True],
+            kind="stable",
+            na_position="last",
+        )
+    columns = [
+        "pl_name",
+        "hostname",
+        "rank",
+        "screening_score",
+        "tier",
+        "label_status",
+        "score_source",
+        "discoverymethod",
+        "radius_earth",
+        "radius_is_derived",
+        "pl_orbper",
+        "insolation_earth",
+        "insolation_is_derived",
+        "equilibrium_temperature_k",
+        "temperature_is_derived",
+        "st_teff",
+    ]
+    rows = ordered.iloc[offset : offset + limit][columns]
+    return jsonify(
+        {
+            "rows": records_without_nan(rows),
+            "total": total,
+            "offset": offset,
+            "limit": limit,
+        }
+    )
+
+
+@app.get("/api/dashboard-planets")
+def dashboard_planets():
+    query = request.args.get("q", "").strip()
+    discovery_method = request.args.get("discovery_method", "").strip()
+    size_class = request.args.get("size_class", "").strip()
+    tier_value = request.args.get("tier")
+    temperature_min = request.args.get("temperature_min")
+    temperature_max = request.args.get("temperature_max")
+    sort_by = request.args.get("sort", "rank")
+    direction = request.args.get("direction", "asc")
+    limit, error = _parse_integer(request.args.get("n"), "n", 25, 1, 100)
+    if error:
+        return _error(error, 400)
+    offset, error = _parse_integer(request.args.get("offset"), "offset", 0, 0)
+    if error:
+        return _error(error, 400)
+    if sort_by not in CATALOG_TABLE_COLUMNS:
+        return _error("sort must be a supported catalog column.", 400)
+    if direction not in {"asc", "desc"}:
+        return _error("direction must be asc or desc.", 400)
+    if discovery_method and discovery_method not in CATALOG_FILTERS["discovery_methods"]:
+        return _error("Unknown discovery method.", 400)
+    if size_class and size_class not in CATALOG_FILTERS["size_classes"]:
+        return _error("Unknown size class.", 400)
+
+    filtered = catalog_df
+    if query:
+        filtered = filtered.loc[
+            filtered["pl_name"].astype(str).str.contains(
+                query, case=False, regex=False, na=False
+            )
+            | filtered["hostname"].astype(str).str.contains(
+                query, case=False, regex=False, na=False
+            )
+        ]
+    if discovery_method:
+        filtered = filtered.loc[filtered["discoverymethod"].eq(discovery_method)]
+    if size_class:
+        filtered = filtered.loc[filtered["_size_class"].eq(size_class)]
+    if tier_value is not None and tier_value.strip():
+        tier, error = _parse_integer(tier_value, "tier", None, 0, 2)
+        if error:
+            return _error("tier must be 0, 1, or 2.", 400)
+        filtered = filtered.loc[filtered["tier"].eq(tier)]
+
+    parsed_temperatures = []
+    for name, raw_value in (
+        ("temperature_min", temperature_min),
+        ("temperature_max", temperature_max),
+    ):
+        if raw_value is None or not raw_value.strip():
+            parsed_temperatures.append(None)
+            continue
+        try:
+            parsed = float(raw_value)
+        except ValueError:
+            return _error(f"{name} must be numeric.", 400)
+        if not math.isfinite(parsed):
+            return _error(f"{name} must be finite.", 400)
+        parsed_temperatures.append(parsed)
+    minimum_temperature, maximum_temperature = parsed_temperatures
+    if (
+        minimum_temperature is not None
+        and maximum_temperature is not None
+        and minimum_temperature > maximum_temperature
+    ):
+        return _error("temperature_min must not exceed temperature_max.", 400)
+    if minimum_temperature is not None:
+        filtered = filtered.loc[
+            filtered["equilibrium_temperature_k"].ge(minimum_temperature)
+        ]
+    if maximum_temperature is not None:
+        filtered = filtered.loc[
+            filtered["equilibrium_temperature_k"].le(maximum_temperature)
+        ]
+
+    total = int(len(filtered))
+    ordered = filtered.sort_values(
+        sort_by,
+        ascending=direction == "asc",
+        kind="stable",
+        na_position="last",
+    )
+    rows = ordered.iloc[offset : offset + limit][CATALOG_TABLE_COLUMNS]
+    return jsonify(
+        {
+            "rows": records_without_nan(rows),
+            "total": total,
+            "offset": offset,
+            "limit": limit,
+        }
+    )
+
+
+@app.get("/api/model-metrics")
+def model_metrics():
+    if MODEL_METRICS is None:
+        return _error("Saved model metrics are unavailable.", 503)
+    return jsonify(MODEL_METRICS)
+
+
 @app.get("/export/top")
 def export_top():
     count, error = _parse_integer(request.args.get("n"), "n", 50, 1, 200)
@@ -265,7 +805,7 @@ def export_top():
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Top candidates"
-        sheet.append(RANK_COLUMNS)
+        sheet.append(EXPORT_COLUMNS)
         for cell in sheet[1]:
             cell.font = Font(color="FFFFFF", bold=True)
             cell.fill = PatternFill("solid", fgColor="173B4A")
@@ -290,7 +830,7 @@ def export_top():
         pagesize=landscape(letter),
         title=f"ExoHabitAI top {count}",
     )
-    table_data = [RANK_COLUMNS]
+    table_data = [EXPORT_COLUMNS]
     table_data.extend(
         [
             str(value) if column == "pl_name" or column == "score_source" else value

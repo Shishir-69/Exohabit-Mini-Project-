@@ -1,40 +1,79 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="page-intro">
-  <p class="eyebrow">THE CATALOG</p><h1>Planet <span class="gradient-text">rankings</span></h1>
-  <p>Explore screened planets. The score is a heuristic model output and is not calibrated as a probability of habitability.</p>
+<section class="page-intro explorer-intro">
+  <div>
+    <p class="eyebrow">NASA EXOPLANET CATALOG</p>
+    <h1>Explore screened worlds</h1>
+    <p>Search measured catalog properties, heuristic tiers, and global XGBoost screening indexes.</p>
+  </div>
+  <details class="how-to-read">
+    <summary>How to read this</summary>
+    <p><strong>Tier</strong> is a separate rule-based category from insolation and radius: Tier 2 is the conservative band, Tier 1 is the optimistic band only, and Tier 0 is outside the bands. Tier 0 is split into labeled “Not in range” and “Unlabeled (missing data).”</p>
+    <p><strong>Screening index</strong> is the uncalibrated XGBoost output from stellar and orbital features. <span title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">It is not a habitability probability.</span></p>
+  </details>
 </section>
-<section class="glass-panel rankings-panel">
-  <form id="ranking-filters" class="ranking-filters">
-    <label class="filter-search">Search planets<input id="ranking-query" type="search" placeholder="e.g. Kepler-186"></label>
-    <label>Tier<select id="ranking-tier"><option value="">All tiers</option><option value="top">Top candidates (tier 1–2)</option><option value="0">Tier 0</option><option value="1">Tier 1</option><option value="2">Tier 2</option></select></label>
-    <label>Score source<select id="ranking-source"><option value="">All sources</option><option value="out_of_fold">Out-of-fold</option><option value="final_model">Final model</option></select></label>
-    <label>Rows per page<select id="page-size"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option></select></label>
-    <button class="btn btn-glow" type="submit">Apply filters</button>
+
+<section class="explorer-panel">
+  <form id="explorer-filters" class="explorer-filters">
+    <label class="filter-search">Search planet or host<input id="catalog-query" type="search" placeholder="e.g. Kepler-186"></label>
+    <label>Tier / label status
+      <select id="catalog-label-status">
+        <option value="">All statuses</option>
+        <option value="top">Top candidates · tiers 1–2</option>
+        <option value="Tier 2">Tier 2 · conservative band</option>
+        <option value="Tier 1">Tier 1 · optimistic band only</option>
+        <option value="Not in range">Tier 0 · Not in range</option>
+        <option value="Unlabeled (missing data)">Unlabeled (missing data)</option>
+      </select>
+    </label>
+    <label>Discovery method<select id="catalog-method"><option value="">All methods</option></select></label>
+    <label>Planet size class<select id="catalog-size"><option value="">All size bands</option></select></label>
+    <label>Temperature min (K)<input id="catalog-temp-min" type="number" step="any" placeholder="No minimum"></label>
+    <label>Temperature max (K)<input id="catalog-temp-max" type="number" step="any" placeholder="No maximum"></label>
+    <label>Score source<select id="catalog-source"><option value="">All sources</option><option value="out_of_fold">Labeled · out-of-fold</option><option value="final_model">Unlabeled · final model</option></select></label>
+    <label>Rows per page<select id="page-size"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
+    <button class="btn btn-primary" type="submit">Apply filters</button>
   </form>
-  <div class="ranking-toolbar">
-    <span id="ranking-count" class="muted" aria-live="polite">Loading rankings…</span>
+  <p class="filter-note">Size classes are radius groupings. Temperature filters use the catalog equilibrium-temperature field; missing values are excluded when a range is set.</p>
+
+  <section id="compare-tray" class="compare-tray" aria-live="polite" hidden>
+    <div class="section-heading section-heading-row">
+      <div><p class="eyebrow">COMPARE TWO WORLDS</p><h2>Comparison tray <span id="compare-count" class="count-note"></span></h2></div>
+      <button id="clear-compare" class="btn btn-secondary" type="button">Clear tray</button>
+    </div>
+    <div id="compare-selections" class="compare-selections"></div>
+    <div id="comparison-output" class="comparison-output"></div>
+  </section>
+
+  <div class="explorer-toolbar">
+    <span id="results-count" class="muted" aria-live="polite">Loading catalog…</span>
     <div class="toolbar-actions">
       <button id="table-view" class="btn btn-small active" type="button" aria-pressed="true">Table</button>
       <button id="card-view" class="btn btn-small" type="button" aria-pressed="false">Cards</button>
-      <button id="download-csv" class="btn btn-small btn-outline" type="button">Download CSV</button>
+      <button id="download-csv" class="btn btn-small btn-secondary" type="button">Download CSV</button>
+      <a class="btn btn-small btn-secondary" href="/export/top?n=50&amp;format=xlsx">Top 50 Excel</a>
+      <a class="btn btn-small btn-secondary" href="/export/top?n=50&amp;format=pdf">Top 50 PDF</a>
     </div>
   </div>
-  <div id="ranking-error" class="inline-alert" role="alert" hidden></div>
-  <div id="ranking-table-view" class="table-wrap">
-    <table class="ranking-table">
+  <p id="explorer-error" class="inline-alert" role="alert" hidden></p>
+  <div id="catalog-table-view" class="table-wrap">
+    <table class="ranking-table explorer-table">
       <thead><tr>
-        <th><button data-sort="rank">Rank ↕</button></th><th><button data-sort="pl_name">Planet ↕</button></th>
-        <th><button data-sort="screening_score">Score ↕</button></th><th><button data-sort="tier">Tier ↕</button></th><th><button data-sort="score_source">Source ↕</button></th>
+        <th><button data-explorer-sort="rank">Global rank</button></th>
+        <th><button data-explorer-sort="pl_name">Planet / host</button></th>
+        <th><button data-explorer-sort="screening_score" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">Screening index</button></th>
+        <th><button data-explorer-sort="tier">Tier</button></th>
+        <th><button data-explorer-sort="label_status">Label status</button></th>
+        <th>Key measurements</th><th>Actions</th>
       </tr></thead>
-      <tbody id="ranking-rows"><tr><td colspan="5"><div class="skeleton-row"></div></td></tr></tbody>
+      <tbody id="catalog-rows"><tr><td colspan="7"><div class="skeleton-row"></div></td></tr></tbody>
     </table>
   </div>
-  <div id="ranking-card-view" class="candidate-grid" hidden></div>
+  <div id="catalog-card-view" class="explorer-cards" hidden></div>
   <div class="pager">
-    <button id="page-prev" class="btn btn-small btn-outline" type="button">← Previous</button>
+    <button id="page-prev" class="btn btn-small btn-secondary" type="button">← Previous</button>
     <span id="page-label" class="muted"></span>
-    <button id="page-next" class="btn btn-small btn-outline" type="button">Next →</button>
+    <button id="page-next" class="btn btn-small btn-secondary" type="button">Next →</button>
   </div>
 </section>
 {% endblock %}

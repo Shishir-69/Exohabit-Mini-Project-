@@ -1,0 +1,106 @@
+{
+  "evaluation": "Repeated StratifiedGroupKFold: 5 folds across 10 seeds (50 folds)",
+  "base_rate_pr_auc": 0.006094,
+  "metrics": [
+    {
+      "model": "Primary: Logistic Regression",
+      "accuracy": {"mean": 0.9053, "std": 0.0146},
+      "precision": {"mean": 0.0407, "std": 0.0168},
+      "recall": {"mean": 0.6424, "std": 0.2527},
+      "f1": {"mean": 0.0765, "std": 0.0312},
+      "roc_auc": {"mean": 0.8647, "std": 0.0917},
+      "pr_auc": {"mean": 0.1193, "std": 0.0996}
+    },
+    {
+      "model": "Primary: Shallow Decision Tree",
+      "accuracy": {"mean": 0.9179, "std": 0.0194},
+      "precision": {"mean": 0.0534, "std": 0.0123},
+      "recall": {"mean": 0.7326, "std": 0.1883},
+      "f1": {"mean": 0.0989, "std": 0.0212},
+      "roc_auc": {"mean": 0.8401, "std": 0.0899},
+      "pr_auc": {"mean": 0.0603, "std": 0.0299}
+    },
+    {
+      "model": "Primary: Random Forest",
+      "accuracy": {"mean": 0.9726, "std": 0.0259},
+      "precision": {"mean": 0.2144, "std": 0.2279},
+      "recall": {"mean": 0.4949, "std": 0.2915},
+      "f1": {"mean": 0.2361, "std": 0.1800},
+      "roc_auc": {"mean": 0.9161, "std": 0.1003},
+      "pr_auc": {"mean": 0.3160, "std": 0.1650}
+    },
+    {
+      "model": "Primary: XGBoost",
+      "accuracy": {"mean": 0.9770, "std": 0.0135},
+      "precision": {"mean": 0.1925, "std": 0.0959},
+      "recall": {"mean": 0.6458, "std": 0.2114},
+      "f1": {"mean": 0.2826, "std": 0.1134},
+      "roc_auc": {"mean": 0.9733, "std": 0.0206},
+      "pr_auc": {"mean": 0.3900, "std": 0.1853}
+    },
+    {
+      "model": "Leakage comparison: Logistic Regression",
+      "accuracy": {"mean": 0.9674, "std": 0.0062},
+      "precision": {"mean": 0.1455, "std": 0.0345},
+      "recall": {"mean": 0.8705, "std": 0.1638},
+      "f1": {"mean": 0.2481, "std": 0.0542},
+      "roc_auc": {"mean": 0.9887, "std": 0.0072},
+      "pr_auc": {"mean": 0.4563, "std": 0.1612}
+    },
+    {
+      "model": "Leakage comparison: Shallow Decision Tree",
+      "accuracy": {"mean": 0.9997, "std": 0.0005},
+      "precision": {"mean": 0.9722, "std": 0.0532},
+      "recall": {"mean": 0.9886, "std": 0.0566},
+      "f1": {"mean": 0.9785, "std": 0.0412},
+      "roc_auc": {"mean": 0.9942, "std": 0.0283},
+      "pr_auc": {"mean": 0.9609, "std": 0.0731}
+    },
+    {
+      "model": "Leakage comparison: Random Forest",
+      "accuracy": {"mean": 0.9994, "std": 0.0006},
+      "precision": {"mean": 0.9548, "std": 0.0643},
+      "recall": {"mean": 0.9448, "std": 0.0869},
+      "f1": {"mean": 0.9461, "std": 0.0531},
+      "roc_auc": {"mean": 0.9984, "std": 0.0101},
+      "pr_auc": {"mean": 0.9708, "std": 0.0566}
+    },
+    {
+      "model": "Leakage comparison: XGBoost",
+      "accuracy": {"mean": 0.9995, "std": 0.0007},
+      "precision": {"mean": 0.9480, "std": 0.0785},
+      "recall": {"mean": 0.9886, "std": 0.0566},
+      "f1": {"mean": 0.9649, "std": 0.0509},
+      "roc_auc": {"mean": 0.9998, "std": 0.0003},
+      "pr_auc": {"mean": 0.9516, "std": 0.0775}
+    }
+  ],
+  "ablations": [
+    {
+      "name": "Without orbital distance and period",
+      "pr_auc": {"mean": 0.0941, "std": 0.0615},
+      "recall": {"mean": 0.5911, "std": 0.2839}
+    },
+    {
+      "name": "Without stellar radius, temperature, and mass",
+      "pr_auc": {"mean": 0.3480, "std": 0.1902},
+      "recall": {"mean": 0.6482, "std": 0.2193}
+    },
+    {
+      "name": "Without orbital distance, period, stellar radius, temperature, and mass",
+      "pr_auc": {"mean": 0.0988, "std": 0.0708},
+      "recall": {"mean": 0.6379, "std": 0.2824}
+    }
+  ],
+  "pooled_oof_confusion_matrices": [
+    {"model": "Primary: Logistic Regression", "tn": 4891, "fp": 491, "fn": 12, "tp": 21},
+    {"model": "Primary: Shallow Decision Tree", "tn": 4936, "fp": 446, "fn": 9, "tp": 24},
+    {"model": "Primary: Random Forest", "tn": 5351, "fp": 31, "fn": 19, "tp": 14},
+    {"model": "Primary: XGBoost", "tn": 5300, "fp": 82, "fn": 11, "tp": 22},
+    {"model": "Leakage comparison: Logistic Regression", "tn": 5212, "fp": 170, "fn": 5, "tp": 28},
+    {"model": "Leakage comparison: Shallow Decision Tree", "tn": 5381, "fp": 1, "fn": 0, "tp": 33},
+    {"model": "Leakage comparison: Random Forest", "tn": 5381, "fp": 1, "fn": 1, "tp": 32},
+    {"model": "Leakage comparison: XGBoost", "tn": 5380, "fp": 2, "fn": 0, "tp": 33}
+  ],
+  "confusion_matrix_threshold": 0.5
+}

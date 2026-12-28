@@ -163,33 +163,6 @@ window.EXOHABIT_EXAMPLES = [
     }
   },
   {
-    "name": "TOI-700 d",
-    "group": "Potentially habitable",
-    "tag": "Earth-sized candidate",
-    "inputs": {
-      "st_rad": 0.4104,
-      "st_mass": 0.417,
-      "pl_orbper": 37.423457,
-      "pl_orbsmax": 0.1642,
-      "sy_snum": 1,
-      "sy_pnum": 4
-    }
-  },
-  {
-    "name": "Earth analogue",
-    "group": "Potentially habitable",
-    "tag": "Sun-like reference",
-    "inputs": {
-      "st_teff": 5772,
-      "st_rad": 1,
-      "st_mass": 1,
-      "pl_orbper": 365.25,
-      "pl_orbsmax": 1,
-      "sy_snum": 1,
-      "sy_pnum": 1
-    }
-  },
-  {
     "name": "TRAPPIST-1 d",
     "group": "Cool or borderline",
     "tag": "Rocky, inner orbit",
@@ -253,7 +226,7 @@ window.EXOHABIT_EXAMPLES = [
   },
   {
     "name": "55 Cnc e",
-    "group": "Not habitable (hot or giant)",
+    "group": "Hot or giant",
     "tag": "Ultra-hot super-Earth",
     "inputs": {
       "st_teff": 5172,
@@ -270,7 +243,7 @@ window.EXOHABIT_EXAMPLES = [
   },
   {
     "name": "HD 209458 b",
-    "group": "Not habitable (hot or giant)",
+    "group": "Hot or giant",
     "tag": "Hot Jupiter",
     "inputs": {
       "st_teff": 6091,
@@ -287,7 +260,7 @@ window.EXOHABIT_EXAMPLES = [
   },
   {
     "name": "51 Peg b",
-    "group": "Not habitable (hot or giant)",
+    "group": "Hot or giant",
     "tag": "Hot Jupiter",
     "inputs": {
       "st_teff": 5761,

@@ -1,25 +1,50 @@
 {% extends "base.html" %}
 {% block content %}
 <section id="planet-detail" class="planet-detail" data-planet-name="{{ planet_name }}">
-  <div class="detail-hero glass-panel">
-    <div class="planet-visual tier-visual" id="detail-visual"><span></span></div>
+  <header class="detail-hero">
     <div class="detail-title">
-      <p class="eyebrow">EXOPLANET PROFILE</p><h1 id="detail-name">{{ planet_name }}</h1>
+      <p class="eyebrow">CATALOG PROFILE</p>
+      <h1 id="detail-name">{{ planet_name }}</h1>
       <p id="detail-host" class="muted">Loading host star…</p>
-      <div class="detail-badges"><span id="detail-tier" class="tier-pill"></span><span id="detail-source" class="source-pill"></span></div>
+      <div class="detail-badges"><span id="detail-tier" class="tier-tag"></span><span id="detail-status" class="label-status"></span></div>
     </div>
-    <div class="detail-score"><span>Rank</span><strong id="detail-rank">—</strong><span>Screening score</span><strong id="detail-score">—</strong></div>
-  </div>
+    <div class="detail-index">
+      <span>Global rank <strong id="detail-rank">—</strong></span>
+      <span>Screening index <span class="info-mark" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">ⓘ</span></span>
+      <strong id="detail-score" class="screening-index" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">—</strong>
+      <a id="compare-link" class="btn btn-secondary" href="/explore">Add to comparison tray</a>
+    </div>
+  </header>
+  <p class="concept-note">Tier is based on the insolation/radius heuristic. Screening index is a separate model output from stellar and orbital features.</p>
   <div class="detail-grid">
-    <section class="glass-panel detail-card"><p class="eyebrow">ORBIT & PLANET</p><h2>World parameters</h2><dl id="planet-values" class="value-list"></dl></section>
-    <section class="glass-panel detail-card"><p class="eyebrow">HOST STAR</p><h2>Stellar parameters</h2><dl id="star-values" class="value-list"></dl></section>
-    <section class="glass-panel detail-card distribution-card">
-      <p class="eyebrow">CATALOG POSITION</p><h2>Where this world sits</h2>
-      <div class="distribution-track"><div id="distribution-marker"></div></div>
-      <div class="distribution-labels"><span>0</span><span>Screening score distribution</span><span>1</span></div>
-      <p id="distribution-note" class="muted"></p>
-      <a id="compare-link" class="btn btn-glow" href="/compare">Compare this planet</a>
+    <section class="detail-card">
+      <p class="eyebrow">RADIUS REFERENCE</p><h2>Planet radius vs. Earth</h2>
+      <div class="radius-readout"><strong id="radius-value">n/a</strong><span>Earth radii</span></div>
+      <div class="radius-track" role="meter" aria-label="Planet radius compared with Earth" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+        <span class="earth-reference-marker" aria-hidden="true"></span><span id="radius-marker" class="radius-marker" aria-hidden="true"></span>
+      </div>
+      <div class="radius-track-labels"><span>0</span><span>Earth = 1</span><span>4+ Earth radii</span></div>
+      <p id="radius-derived-note" class="chart-note"></p>
     </section>
+    <section class="detail-card">
+      <p class="eyebrow">HEURISTIC LABEL INPUT</p><h2>Insolation position</h2>
+      <div class="insolation-track" role="img" aria-label="Insolation relative to the heuristic band">
+        <span class="insolation-band"></span><span id="insolation-marker" class="insolation-marker"></span>
+      </div>
+      <div class="insolation-track-labels"><span>0.05</span><span>0.2–1.8 Earth flux label band</span><span>10</span></div>
+      <p id="insolation-status" class="insolation-status">Loading catalog value…</p>
+      <p id="insolation-derived-note" class="chart-note"></p>
+    </section>
+    <section class="detail-card">
+      <p class="eyebrow">PLANET & ORBIT</p><h2>Catalog properties</h2><dl id="planet-values" class="value-list"></dl>
+    </section>
+    <section class="detail-card">
+      <p class="eyebrow">HOST STAR</p><h2>Stellar properties</h2><dl id="star-values" class="value-list"></dl>
+    </section>
+    <details class="detail-card expandable-detail">
+      <summary><span class="eyebrow">ADDITIONAL DATA</span><strong>Discovery and measurement details</strong></summary>
+      <dl id="extra-values" class="value-list"></dl>
+    </details>
   </div>
 </section>
 {% endblock %}

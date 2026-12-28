@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">CATALOG & MODEL EVALUATION</p>
+  <h1>Insights</h1>
+  <p>Explore archive distributions and see how the screening index model performs against heuristic labels.</p>
+</section>
+<div class="insights-tabs" role="tablist" aria-label="Insights sections">
+  <button id="catalog-tab" class="insights-tab" type="button" role="tab" aria-selected="true" aria-controls="catalog-panel" data-insights-tab="catalog">Catalog</button>
+  <button id="model-tab" class="insights-tab" type="button" role="tab" aria-selected="false" aria-controls="model-panel" data-insights-tab="model">Model</button>
+</div>
+<p id="insights-error" class="inline-alert" role="alert" hidden></p>
+
+<section id="catalog-panel" class="insights-panel" role="tabpanel" aria-labelledby="catalog-tab">
+  <div class="home-stats insights-stats">
+    <article class="summary-card"><span>Catalog planets</span><strong id="catalog-planets">—</strong></article>
+    <article class="summary-card"><span>Host stars</span><strong id="catalog-host-stars">—</strong></article>
+    <article class="summary-card"><span>Model input fields</span><strong id="catalog-features">—</strong></article>
+    <article class="summary-card"><span>Missing input values</span><strong id="catalog-missing">—</strong></article>
+  </div>
+  <div class="chart-grid insights-chart-grid">
+    <article class="chart-card"><h2>Planet radius · log bins</h2><canvas id="radius-distribution" aria-label="Catalog planet radius distribution"></canvas></article>
+    <article class="chart-card"><h2>Planet mass · log bins</h2><canvas id="mass-distribution" aria-label="Catalog planet mass distribution"></canvas></article>
+    <article class="chart-card"><h2>Orbital period · log bins</h2><canvas id="period-distribution" aria-label="Catalog orbital period distribution"></canvas></article>
+    <article class="chart-card"><h2>Equilibrium temperature</h2><canvas id="temperature-distribution" aria-label="Catalog equilibrium temperature distribution"></canvas></article>
+    <article class="chart-card"><h2>Screening index distribution</h2><canvas id="index-distribution" aria-label="Screening index distribution"></canvas><p class="chart-note">Uncalibrated model output on a 0.00–1.00 scale.</p></article>
+    <article class="chart-card"><h2>Heuristic tiers and label status</h2><canvas id="label-status-counts" aria-label="Catalog counts by tier and label status"></canvas><p class="chart-note">Tier 0 is split between labeled “Not in range” and “Unlabeled (missing data).”</p></article>
+  </div>
+  <section class="section-block">
+    <div class="section-heading"><div><p class="eyebrow">SAME GLOBAL ORDER AS EXPLORE</p><h2>Top candidates</h2></div><a class="text-link" href="/explore?label_status=top">Open catalog →</a></div>
+    <div id="insights-top-candidates" class="top-candidate-list" aria-live="polite"></div>
+  </section>
+</section>
+
+<section id="model-panel" class="insights-panel" role="tabpanel" aria-labelledby="model-tab" hidden>
+  <div class="chart-grid insights-chart-grid">
+    <article class="chart-card"><h2>Grouped CV precision-recall AUC</h2><canvas id="pr-auc-chart" aria-label="Grouped cross-validation precision recall AUC by model"></canvas><p id="base-rate-label" class="chart-note">Loading saved positive-label base rate…</p><p class="chart-note">The dashed line is the positive-label base rate. Leakage-comparison features are shown separately.</p></article>
+    <article class="chart-card"><h2>Orbital-feature ablation</h2><canvas id="ablation-chart" aria-label="Precision recall AUC for XGBoost feature ablations"></canvas><p class="chart-note">Removing orbital distance and period reduces mean PR-AUC to about 0.09.</p></article>
+  </div>
+  <section class="section-block">
+    <div class="section-heading"><div><p class="eyebrow">50 GROUPED FOLDS</p><h2>Model comparison · mean ± standard deviation</h2></div></div>
+    <div class="metrics-panel table-wrap">
+      <table class="ranking-table metrics-table">
+        <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th><th>PR-AUC</th></tr></thead>
+        <tbody id="metrics-rows"><tr><td colspan="7">Loading grouped evaluation…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="chart-grid insights-chart-grid section-block">
+    <article class="chart-card"><h2>Primary XGBoost · pooled OOF confusion matrix</h2><div id="confusion-matrix" class="confusion-matrix"></div><p class="chart-note">Threshold 0.5. Rows are actual labels; columns are predicted labels.</p></article>
+    <article class="chart-card"><h2>Feature importance · not causal</h2><canvas id="model-importance" aria-label="Model feature importance, not causal"></canvas><p class="chart-note">Split importance describes this fitted model; it does not establish a physical cause.</p></article>
+  </div>
+  <section class="methodology-card section-block">
+    <p class="eyebrow">WHAT THESE RESULTS MEAN</p>
+    <h2>Screening performance is not habitability evidence</h2>
+    <div class="methodology-columns">
+      <p>The primary XGBoost model uses stellar and orbital features and hostname-grouped repeated cross-validation. It mostly relearns orbital-distance rules in labels derived from insolation and radius.</p>
+      <p>The labels cover 5,415 planets: 33 positives and 1,036 undecidable planets. Screening indexes are uncalibrated, not probabilities; neither the model nor the tier verifies atmospheric or surface conditions.</p>
+    </div>
+    <p class="methodology-warning">Leakage-comparison runs include label-derived properties and are not deployable model performance.</p>
+  </section>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="/js/insights.js" defer></script>{% endblock %}

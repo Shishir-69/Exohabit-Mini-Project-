@@ -66,12 +66,14 @@
   }
 
   async function getRealRank(name) {
-    const params = new URLSearchParams({ q: name, n: "1" });
+    const params = new URLSearchParams({ q: name, n: "200" });
     const response = await window.ExoHabit.fetchJSON(`/rank?${params}`);
     const match = response.data.rankings.find((item) =>
       item.pl_name.toLocaleLowerCase() === name.toLocaleLowerCase()
     );
-    return match ? `Rank #${match.rank} · ${(Number(match.screening_score) * 100).toFixed(1)}%` : "Not in ranked catalog";
+    return match
+      ? `Global rank #${match.rank} · screening index ${window.ExoHabit.formatScreeningIndex(match.screening_score)} · Tier ${match.tier}`
+      : "Not in ranked catalog";
   }
 
   function renderExamples() {
@@ -89,9 +91,6 @@
       for (const example of examples.filter((item) => item.group === groupName)) {
         const card = document.createElement("article");
         card.className = "glass-panel example-card";
-        const sphere = window.ExoHabit.makeSphere(
-          groupName === "Potentially habitable" ? 2 : groupName === "Cool or borderline" ? 1 : 0
-        );
         const copy = document.createElement("div");
         copy.className = "example-copy";
         const name = document.createElement("strong");
@@ -106,10 +105,11 @@
         copy.append(name, tag, document.createElement("br"), rank);
         const button = document.createElement("button");
         button.type = "button";
+        button.className = "btn btn-small btn-secondary";
         button.textContent = "Load";
         button.setAttribute("aria-label", `Load ${example.name} inputs`);
         button.addEventListener("click", () => fillExample(example));
-        card.append(sphere, copy, button);
+        card.append(copy, button);
         grid.append(card);
       }
       section.append(grid);
@@ -142,16 +142,15 @@
       lastResult = { inputs: payload, ...body.data };
       const score = Number(body.data.habitability_score);
       const badge = document.querySelector("#result-badge");
-      badge.textContent = body.data.prediction;
+      badge.textContent = `Model class ${body.data.predicted_class}`;
       badge.classList.toggle("negative", body.data.predicted_class === 0);
-      document.querySelector("#result-score").textContent = `${(score * 100).toFixed(1)}%`;
+      window.ExoHabit.setScreeningIndex(
+        document.querySelector("#result-score"),
+        score
+      );
       const scoreBar = document.querySelector("#score-bar");
       scoreBar.style.width = `${Math.max(0, Math.min(100, score * 100))}%`;
-      document.querySelector("#result-confidence").textContent =
-        `${(Number(body.data.confidence) * 100).toFixed(1)}%`;
       document.querySelector("#result-disclaimer").textContent = body.data.disclaimer;
-      document.querySelector("#result-planet-visual").className =
-        `planet-result-visual tier-${body.data.predicted_class === 1 ? 2 : 0}`;
       resultPanel.hidden = false;
       copyButton.disabled = false;
       resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });

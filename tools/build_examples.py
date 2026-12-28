@@ -20,14 +20,13 @@ EXAMPLE_SPECS = [
     ("TOI-715 b", "Potentially habitable", "Super-Earth candidate"),
     ("LHS 1140 b", "Potentially habitable", "Dense super-Earth"),
     ("TOI-700 d", "Potentially habitable", "Earth-sized candidate"),
-    ("Earth analogue", "Potentially habitable", "Sun-like reference"),
     ("TRAPPIST-1 d", "Cool or borderline", "Rocky, inner orbit"),
     ("TRAPPIST-1 h", "Cool or borderline", "Rocky, outer orbit"),
     ("K2-18 b", "Cool or borderline", "Temperate, sub-Neptune"),
     ("Kepler-22 b", "Cool or borderline", "Temperate, larger radius"),
-    ("55 Cnc e", "Not habitable (hot or giant)", "Ultra-hot super-Earth"),
-    ("HD 209458 b", "Not habitable (hot or giant)", "Hot Jupiter"),
-    ("51 Peg b", "Not habitable (hot or giant)", "Hot Jupiter"),
+    ("55 Cnc e", "Hot or giant", "Ultra-hot super-Earth"),
+    ("HD 209458 b", "Hot or giant", "Hot Jupiter"),
+    ("51 Peg b", "Hot or giant", "Hot Jupiter"),
 ]
 
 INPUT_COLUMNS = (
@@ -65,30 +64,24 @@ def main():
 
     examples = []
     for name, group, tag in EXAMPLE_SPECS:
-        if name == "Earth analogue":
-            inputs = {
-                "st_teff": 5772,
-                "st_rad": 1,
-                "st_mass": 1,
-                "pl_orbper": 365.25,
-                "pl_orbsmax": 1,
-                "sy_snum": 1,
-                "sy_pnum": 1,
-            }
-        else:
-            row = by_name.get(name.casefold())
-            if row is None:
+        row = by_name.get(name.casefold())
+        if row is None:
+            continue
+        inputs = {}
+        for column in INPUT_COLUMNS:
+            source_column = column
+            if column == "pl_orbsmax" and pd.isna(row.get(column)):
+                source_column = "pl_orbsmax_used_au"
+            if source_column not in row.index:
                 continue
-            inputs = {}
-            for column in INPUT_COLUMNS:
-                source_column = column
-                if column == "pl_orbsmax" and pd.isna(row.get(column)):
-                    source_column = "pl_orbsmax_used_au"
-                if source_column not in row.index:
-                    continue
-                value = json_value(row[source_column])
-                if value is not None:
-                    inputs[column] = value
+            value = json_value(row[source_column])
+            if value is not None:
+                inputs[column] = value
+
+        if "st_teff" not in inputs or not any(
+            field in inputs for field in ("pl_orbper", "pl_orbsmax")
+        ):
+            continue
 
         examples.append(
             {
