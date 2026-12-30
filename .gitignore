@@ -221,4 +221,5 @@ __marimo__/
 
 # ExoHabitAI generated model artifacts and all-solutions snapshot
 models/*.pkl
+!models/best_model.pkl
 data/preprocessed/preprocessed_all_solutions.csv

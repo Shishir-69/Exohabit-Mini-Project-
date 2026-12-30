@@ -410,6 +410,11 @@ def _planet_data(name):
     return records_without_nan(pd.DataFrame([record]))[0]
 
 
+@app.get("/healthz")
+def healthz():
+    return jsonify({"status": "ok"})
+
+
 @app.get("/")
 def index():
     return render_template("home.html", page="home", title="Home")
