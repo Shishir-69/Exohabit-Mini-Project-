@@ -6,6 +6,18 @@
   const spinner = document.querySelector("#predict-spinner");
   const copyButton = document.querySelector("#copy-result");
   const examplesRoot = document.querySelector("#examples-root");
+  const quickExamplesList = document.querySelector("#quick-examples-list");
+  const resultPlanetLabel = document.querySelector("#result-planet-label");
+  const QUICK_EXAMPLE_NAMES = [
+    "Kepler-186 f",
+    "TRAPPIST-1 e",
+    "Kepler-442 b",
+    "K2-18 b",
+    "Proxima Cen b",
+    "HD 209458 b",
+  ];
+  const quickButtons = new Map();
+  let activeExampleName = "";
   let lastResult = null;
 
   const limits = {
@@ -52,15 +64,36 @@
     return "";
   }
 
-  function fillExample(example) {
-    form.reset();
+  function clearFormInputs() {
+    for (const element of form.elements) {
+      if (element.name) element.value = "";
+    }
+  }
+
+  function setActiveQuickExample(name) {
+    activeExampleName = name || "";
+    for (const [planetName, button] of quickButtons.entries()) {
+      const isActive = planetName === activeExampleName;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    }
+  }
+
+  async function fillExample(example, { autoPredict = false } = {}) {
+    clearFormInputs();
     for (const [name, value] of Object.entries(example.inputs)) {
       const input = form.elements.namedItem(name);
       if (input) input.value = String(value);
     }
-    resultPanel.hidden = true;
-    copyButton.disabled = true;
+    setActiveQuickExample(example.name);
     showError("");
+    if (autoPredict) {
+      await runPrediction();
+      return;
+    }
+    resultPanel.hidden = true;
+    resultPlanetLabel.hidden = true;
+    copyButton.disabled = true;
     window.ExoHabit.toast(`${example.name} inputs loaded.`);
     form.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -74,6 +107,45 @@
     return match
       ? `Global rank #${match.rank} · screening index ${window.ExoHabit.formatScreeningIndex(match.screening_score)} · Tier ${match.tier}`
       : "Not in ranked catalog";
+  }
+
+  function renderQuickExamples() {
+    if (!quickExamplesList) return;
+    const examples = window.EXOHABIT_EXAMPLES || [];
+    const byName = new Map(examples.map((item) => [item.name, item]));
+    const selected = QUICK_EXAMPLE_NAMES.map((name) => byName.get(name)).filter(Boolean);
+    for (const item of examples) {
+      if (selected.length >= 6) break;
+      if (!selected.includes(item)) selected.push(item);
+    }
+    quickExamplesList.replaceChildren();
+    quickButtons.clear();
+    for (const example of selected) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quick-example-btn";
+      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-label", `Fill ${example.name} inputs and run screening`);
+
+      const info = document.createElement("span");
+      info.className = "quick-example-info";
+      const name = document.createElement("strong");
+      name.textContent = example.name;
+      const tag = document.createElement("small");
+      tag.textContent = example.tag;
+      info.append(name, tag);
+
+      const action = document.createElement("span");
+      action.className = "quick-example-action";
+      action.textContent = "Fill & check";
+
+      button.append(info, action);
+      button.addEventListener("click", () => {
+        fillExample(example, { autoPredict: true });
+      });
+      quickButtons.set(example.name, button);
+      quickExamplesList.append(button);
+    }
   }
 
   function renderExamples() {
@@ -117,8 +189,7 @@
     }
   }
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function runPrediction() {
     showError("");
     resultPanel.hidden = true;
     const formData = new FormData(form);
@@ -139,7 +210,16 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      lastResult = { inputs: payload, ...body.data };
+      lastResult = activeExampleName
+        ? { planet: activeExampleName, inputs: payload, ...body.data }
+        : { inputs: payload, ...body.data };
+      if (activeExampleName) {
+        resultPlanetLabel.textContent = activeExampleName;
+        resultPlanetLabel.hidden = false;
+      } else {
+        resultPlanetLabel.textContent = "";
+        resultPlanetLabel.hidden = true;
+      }
       const score = Number(body.data.habitability_score);
       const badge = document.querySelector("#result-badge");
       badge.textContent = `Model class ${body.data.predicted_class}`;
@@ -160,11 +240,23 @@
       submitButton.disabled = false;
       spinner.hidden = true;
     }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await runPrediction();
+  });
+
+  form.addEventListener("input", () => {
+    if (activeExampleName) setActiveQuickExample("");
   });
 
   form.addEventListener("reset", () => {
     window.setTimeout(() => {
       showError("");
+      setActiveQuickExample("");
+      resultPlanetLabel.textContent = "";
+      resultPlanetLabel.hidden = true;
       resultPanel.hidden = true;
       lastResult = null;
       copyButton.disabled = true;
@@ -181,5 +273,6 @@
     }
   });
 
+  renderQuickExamples();
   renderExamples();
 })();

@@ -1,9 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="page-intro">
-  <p class="eyebrow">QUICK SCREEN</p>
-  <h1>Prediction Lab</h1>
-  <p>Enter available stellar and orbital features. Optional missing inputs are handled by the model pipeline.</p>
+  <div>
+    <p class="eyebrow">QUICK SCREEN</p>
+    <h1>Prediction Lab</h1>
+    <p>Enter available stellar and orbital features. Optional missing inputs are handled by the model pipeline.</p>
+  </div>
+</section>
+<section class="quick-examples-card" aria-labelledby="quick-examples-heading">
+  <div class="quick-examples-header">
+    <div>
+      <p class="eyebrow">QUICK EXAMPLES</p>
+      <h2 id="quick-examples-heading">Try sample planets</h2>
+      <p>Select a planet to fill its stellar and orbital parameters and immediately check its model screening output.</p>
+    </div>
+  </div>
+  <div id="quick-examples-list" class="quick-examples-grid" role="group" aria-label="Sample planets to fill and predict"></div>
 </section>
 <section class="predict-layout">
   <form id="predict-form" class="predict-form">
@@ -37,6 +49,7 @@
   </form>
   <section id="prediction-result" class="result-panel" aria-live="polite" hidden>
     <p class="eyebrow">MODEL OUTPUT</p>
+    <p id="result-planet-label" class="result-planet-label" hidden></p>
     <span id="result-badge" class="status-badge"></span>
     <div class="score-readout"><span>Screening index <span class="info-mark" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">ⓘ</span></span><strong id="result-score" title="Uncalibrated model output trained on heuristic labels. A higher index does not mean a planet is habitable.">—</strong></div>
     <div class="score-gauge" role="img" aria-label="Screening index from 0.00 to 1.00"><div id="score-bar"></div></div>
